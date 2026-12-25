@@ -228,7 +228,7 @@ RaceRunner is designed to track running performance, not to provide medical guid
 
 ## Developer
 
-**Saurav Pandit** &nbsp; [![GitHub](https://img.shields.io/badge/GitHub%20Profile-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005)
+**Saurav Pandit** &nbsp; [![GitHub Profile](https://img.shields.io/badge/GitHub%20-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005)
 
 ---
 
