@@ -1,0 +1,50 @@
+﻿# Flutter / Dart
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Miscellaneous
+*.log
+*.class
+*.pyc
+*.swp
+.DS_Store
+.history/
+.widget_preview/
+
+# Node.js
+node_modules/
+
+# Environment variables
+.env
+.env.*
+
+# Android
+.gradle/
+local.properties
+key.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+/android/app/debug/
+/android/app/profile/
+/android/app/release/
+
+# Private keys
+*.pem
+*.key
+
+# Symbolication
+app.*.symbols
+app.*.map.json
