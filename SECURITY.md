@@ -10,13 +10,17 @@ Reports are welcome for the current Android release (v1.0.0) and the current `ma
 
 Use GitHub's private vulnerability reporting feature:
 
-1. Open the [RaceRunner security advisories page](https://github.com/Saurav-Pandit2005/RaceRunner/security/advisories).
+[![Security advisories](https://img.shields.io/badge/Security%20Advisories-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005/RaceRunner/security/advisories)
+
+1. Open the security advisories page using the button above.
 2. Select **Report a vulnerability** and submit the details privately.
 3. Include the affected version, component, reproduction steps, expected and observed behavior, and potential impact. Use a test account and redact sensitive information.
 
 If the reporting option is unavailable, open a minimal issue asking the maintainer to enable a private reporting channel. Do not include vulnerability details, credentials, session tokens, personal information, or running history in public issues.
 
-Please distinguish ordinary bugs from security vulnerabilities. Use the [issue tracker](https://github.com/Saurav-Pandit2005/RaceRunner/issues) for non-security issues.
+Please distinguish ordinary bugs from security vulnerabilities. Use the issue tracker for non-security issues.
+
+[![Report an ordinary bug](https://img.shields.io/badge/Report%20an%20ordinary%20bug-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005/RaceRunner/issues)
 
 ## Responsible testing
 

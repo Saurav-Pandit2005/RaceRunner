@@ -43,8 +43,12 @@ Cloud account data may remain stored until removed through the applicable accoun
 
 ## Questions and data requests
 
-Use the [RaceRunner repository](https://github.com/Saurav-Pandit2005/RaceRunner) to request a private contact channel from the maintainer for privacy questions or account-data requests. Do not post your account email, credentials, tokens, precise location or personal running history in public issues.
+Use the RaceRunner repository to request a private contact channel from the maintainer for privacy questions or account-data requests. Do not post your account email, credentials, tokens, precise location or personal running history in public issues.
 
-Security concerns should be reported using the [Security Policy](SECURITY.md).
+[![RaceRunner repository](https://img.shields.io/badge/RaceRunner%20Repository-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005/RaceRunner)
+
+Security concerns should be reported using the Security Policy.
+
+[![Security Policy](https://img.shields.io/badge/Security%20Policy-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](SECURITY.md)
 
 This document may be updated as features, data handling practices and support processes evolve.
