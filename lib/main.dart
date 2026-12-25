@@ -4,12 +4,14 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/constants/app_colors.dart';
 import 'models/auth_user.dart';
 import 'services/auth_service.dart';
 import 'services/settings_service.dart';
 import 'services/storage_service.dart';
 import 'services/sync_events.dart';
 import 'screens/auth_screen.dart';
+import 'screens/welcome_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/profile_screen.dart';
@@ -43,6 +45,7 @@ class _AuthGateState extends State<AuthGate> {
   final _auth = AuthService();
   AuthUser? _user;
   bool _loading = true, _guest = false;
+  bool? _registerMode;
   String? _error;
 
   @override
@@ -75,6 +78,7 @@ class _AuthGateState extends State<AuthGate> {
         setState(() {
           _user = null;
           _guest = false;
+          _registerMode = null;
           _error = null;
         });
       }
@@ -122,10 +126,26 @@ class _AuthGateState extends State<AuthGate> {
         ),
       );
     }
+    final registerMode = _registerMode;
+    if (registerMode == null) {
+      return WelcomeScreen(
+        onSignIn: () => setState(() => _registerMode = false),
+        onRegister: () => setState(() => _registerMode = true),
+        onGuest: () => setState(() => _guest = true),
+      );
+    }
     return AuthScreen(
       service: _auth,
-      onAuthenticated: (user) => setState(() => _user = user),
-      onGuest: () => setState(() => _guest = true),
+      initialRegister: registerMode,
+      onBack: () => setState(() => _registerMode = null),
+      onAuthenticated: (user) => setState(() {
+        _registerMode = null;
+        _user = user;
+      }),
+      onGuest: () => setState(() {
+        _registerMode = null;
+        _guest = true;
+      }),
     );
   }
 }
@@ -149,6 +169,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   bool _confirmed = false;
   String? _syncError;
   Timer? _timer;
+  Timer? _noticeTimer;
+  bool _showSyncNotice = false;
   StreamSubscription<dynamic>? _connectivity;
   late final StorageService _storage;
   late final SettingsService _settings;
@@ -172,27 +194,36 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         const Duration(seconds: 60),
         (_) => _requestSync(),
       );
-      _requestSync();
+      _requestSync(visible: true);
     }
   }
 
   void _onLocalChange() {
     unawaited(_updatePending());
-    _requestSync();
+    _requestSync(visible: true);
   }
 
   Future<void> _updatePending() async {
     try {
       final count =
           (await _storage.pendingCount()) + (await _settings.pendingCount());
-      if (mounted) setState(() => _pending = count);
+      if (mounted) {
+        setState(() {
+          _pending = count;
+          if (count > 0) _showSyncNotice = true;
+        });
+      }
     } catch (_) {
       // An account switch invalidates work belonging to the previous screen.
     }
   }
 
-  void _requestSync() {
+  void _requestSync({bool visible = false}) {
     if (!mounted || widget.user == null || !_foreground) return;
+    if (visible) {
+      _noticeTimer?.cancel();
+      setState(() => _showSyncNotice = true);
+    }
     if (_syncing) {
       _again = true;
       return;
@@ -201,6 +232,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _sync() async {
+    _noticeTimer?.cancel();
     setState(() => _syncing = true);
     try {
       await _updatePending();
@@ -214,6 +246,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         _pending = pending;
         _syncError = results[0].error ?? results[1].error;
         _confirmed = _syncError == null;
+        if (_pending > 0 || _syncError != null) _showSyncNotice = true;
         if (results.any((report) => report.changed)) _revision++;
       });
     } catch (_) {
@@ -221,6 +254,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         setState(() {
           _confirmed = false;
           _syncError = 'Sync unavailable. Retry when connected.';
+          _showSyncNotice = true;
         });
       }
     } finally {
@@ -229,9 +263,24 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         if (_again && _foreground) {
           _again = false;
           _requestSync();
+        } else {
+          _scheduleNoticeDismissal();
         }
       }
     }
+  }
+
+  // Successful, explicitly visible syncs disappear after a short confirmation.
+  // Routine successful background polling stays silent once the banner is hidden.
+  void _scheduleNoticeDismissal() {
+    _noticeTimer?.cancel();
+    if (!_showSyncNotice || !_confirmed || _pending > 0 || _syncError != null) {
+      return;
+    }
+    _noticeTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted || _syncing || _pending > 0 || _syncError != null) return;
+      setState(() => _showSyncNotice = false);
+    });
   }
 
   @override
@@ -243,6 +292,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _timer?.cancel();
+    _noticeTimer?.cancel();
     unawaited(_connectivity?.cancel() ?? Future<void>.value());
     SyncEvents.requested.removeListener(_onLocalChange);
     WidgetsBinding.instance.removeObserver(this);
@@ -267,7 +317,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       child: Row(
         children: [
           Icon(
-            _syncError != null ? Icons.cloud_off : Icons.cloud_done,
+            _syncError != null
+                ? Icons.cloud_off
+                : (_syncing || _pending > 0
+                      ? Icons.cloud_upload_outlined
+                      : Icons.cloud_done),
+            color: _syncError != null ? AppColors.error : AppColors.primary,
             size: 18,
           ),
           const SizedBox(width: 8),
@@ -279,16 +334,23 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           else
-            TextButton(onPressed: _requestSync, child: const Text('Sync')),
+            TextButton(
+              onPressed: () => _requestSync(visible: true),
+              child: const Text('Sync'),
+            ),
         ],
       ),
     );
   }
 
+  void _selectTab(int index) {
+    if (index != _currentIndex) setState(() => _currentIndex = index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final screens = [
-      const HomeScreen(),
+      HomeScreen(onProfileTap: () => _selectTab(2)),
       const HistoryScreen(),
       ProfileScreen(user: widget.user, onExit: widget.onExit),
     ];
@@ -301,13 +363,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.user != null) _syncBanner(),
-          BottomNavBar(
-            currentIndex: _currentIndex,
-            onTap: (index) {
-              if (index != _currentIndex) setState(() => _currentIndex = index);
-            },
-          ),
+          if (widget.user != null)
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              alignment: Alignment.bottomCenter,
+              child: _showSyncNotice || _pending > 0 || _syncError != null
+                  ? _syncBanner()
+                  : const SizedBox(width: double.infinity),
+            ),
+          BottomNavBar(currentIndex: _currentIndex, onTap: _selectTab),
         ],
       ),
     );

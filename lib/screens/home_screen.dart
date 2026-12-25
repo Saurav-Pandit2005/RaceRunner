@@ -2,17 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_colors.dart';
 import '../models/run_session.dart';
+import '../models/user_profile.dart';
 import '../models/app_settings.dart';
 import '../services/settings_service.dart';
 import '../services/storage_service.dart';
 import '../utils/run_formatter.dart';
 import '../widgets/stat_card.dart';
+import '../widgets/profile_avatar.dart';
 import '../widgets/run_history_card.dart';
 import 'target_screen.dart';
 import 'result_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final VoidCallback? onProfileTap;
+  const HomeScreen({super.key, this.onProfileTap});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -20,6 +23,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final StorageService _storage = StorageService();
+  final SettingsService _settingsService = SettingsService();
+  UserProfile _profile = const UserProfile();
   AppSettings _settings = const AppSettings();
   List<RunSession> _runs = [];
   bool _loading = true;
@@ -34,11 +39,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadRuns() async {
     try {
       final runs = await _storage.getRuns();
-      final settings = await SettingsService().getSettings();
+      final settings = await _settingsService.getSettings();
+      final profile = await _settingsService.getProfile();
       if (!mounted) return;
       setState(() {
         _runs = runs;
         _settings = settings;
+        _profile = profile;
         _loading = false;
         _error = null;
       });
@@ -143,13 +150,15 @@ class _HomeScreenState extends State<HomeScreen> {
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
         ),
         const Spacer(),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            shape: BoxShape.circle,
+        Material(
+          color: AppColors.surface,
+          shape: const CircleBorder(),
+          child: IconButton(
+            tooltip: 'Open profile',
+            onPressed: widget.onProfileTap,
+            padding: const EdgeInsets.all(4),
+            icon: ProfileAvatar(profile: _profile, size: 40),
           ),
-          child: const Icon(Icons.person_outline),
         ),
       ],
     );

@@ -1,0 +1,7 @@
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/branding/racerunner_icon.png"
+  adaptive_icon_background: "#0D0F12"
+  adaptive_icon_foreground: "assets/branding/racerunner_icon.png"
+  adaptive_icon_foreground_inset: 0

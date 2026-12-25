@@ -71,6 +71,7 @@ class SettingsService {
       'profile': await _read(_profileKey),
       'settings': await _read(_settingsKey),
       'profileVersion': null,
+      'avatarVersion': null,
       'settingsVersion': null,
     };
     await _write(_stateKey, initial);
@@ -84,9 +85,10 @@ class SettingsService {
     final data = _account == null
         ? await _read(_profileKey)
         : _field(await _state(), 'profile');
-    return data.isEmpty
-        ? UserProfile(name: _account?.name ?? 'Guest Runner')
-        : UserProfile.fromJson(data);
+    return UserProfile.fromJson({
+      'name': _account?.name ?? 'Guest Runner',
+      ...data,
+    });
   });
 
   Future<AppSettings> getSettings() => _serial(() async {
@@ -100,13 +102,40 @@ class SettingsService {
   });
 
   Future<void> saveProfile(UserProfile profile) => _serial(() async {
+    final metadata = profile.toJson(includeAvatar: false);
     if (_account == null) {
-      await _write(_profileKey, profile.toJson());
+      await _write(_profileKey, {...await _read(_profileKey), ...metadata});
       return;
     }
     final state = await _state();
-    state['profile'] = profile.toJson();
+    state['profile'] = {..._field(state, 'profile'), ...metadata};
     state['profileVersion'] = StorageService.newSessionId();
+    await _write(_stateKey, state);
+    if (_epoch == _generation) SyncEvents.request();
+  });
+
+  // Avatar edits have their own durable version so they cannot overwrite
+  // name, age, height or weight changes made by another device.
+  Future<void> saveAvatar(String? avatarBase64) => _serial(() async {
+    if (avatarBase64 != null &&
+        UserProfile.decodeAvatar(avatarBase64) == null) {
+      throw const FormatException('Invalid profile photo.');
+    }
+    if (_account == null) {
+      await _write(_profileKey, {
+        'name': 'Guest Runner',
+        ...await _read(_profileKey),
+        'avatarBase64': avatarBase64,
+      });
+      return;
+    }
+    final state = await _state();
+    state['profile'] = {
+      'name': _account.name,
+      ..._field(state, 'profile'),
+      'avatarBase64': avatarBase64,
+    };
+    state['avatarVersion'] = StorageService.newSessionId();
     await _write(_stateKey, state);
     if (_epoch == _generation) SyncEvents.request();
   });
@@ -169,7 +198,8 @@ class SettingsService {
     if (_account == null) return 0;
     final state = await _state();
     return (state['profileVersion'] == null ? 0 : 1) +
-        (state['settingsVersion'] == null ? 0 : 1);
+        (state['settingsVersion'] == null ? 0 : 1) +
+        (state['avatarVersion'] == null ? 0 : 1);
   });
 
   // Compatibility for the existing profile refresh action.
@@ -182,22 +212,59 @@ class SettingsService {
     if (_account == null) return const SyncReport();
     var changed = false;
     String? error;
-    for (final field in ['profile', 'settings']) {
+    for (final field in ['avatar', 'profile', 'settings']) {
       try {
         final snapshot = await _serial(() => _state());
         final versionKey = '${field}Version';
         final version = snapshot[versionKey];
-        final data = await _request(
-          field,
-          data: version == null ? null : _field(snapshot, field),
-        );
+        final isAvatar = field == 'avatar';
+        if (isAvatar && version == null) continue;
+        final path = isAvatar ? 'profile' : field;
+        final Map<String, dynamic>? payload;
+        if (isAvatar) {
+          payload = {
+            'avatarBase64': _field(snapshot, 'profile')['avatarBase64'],
+          };
+        } else if (version == null) {
+          payload = null;
+        } else if (field == 'profile') {
+          payload = UserProfile.fromJson({
+            'name': _account.name,
+            ..._field(snapshot, 'profile'),
+          }).toJson(includeAvatar: false);
+        } else {
+          payload = _field(snapshot, field);
+        }
+
+        final data = await _request(path, data: payload);
+        if (isAvatar &&
+            (!data.containsKey('avatarBase64') ||
+                data['avatarBase64'] !=
+                    _field(snapshot, 'profile')['avatarBase64'])) {
+          error = 'Cloud photo update was not confirmed. Retry sync.';
+          continue;
+        }
         final updated = await _serial(() async {
           final state = await _state();
           // A newer local edit must never be overwritten by an older response.
           if (state[versionKey] != version) return false;
-          final different = !SyncEvents.sameJson(state[field], data);
+          final old = _field(state, path);
+          final Map<String, dynamic> merged;
+          if (isAvatar) {
+            merged = {...old, 'avatarBase64': data['avatarBase64']};
+          } else if (field == 'profile') {
+            merged = {
+              ...data,
+              if (state['avatarVersion'] != null ||
+                  !data.containsKey('avatarBase64'))
+                'avatarBase64': old['avatarBase64'],
+            };
+          } else {
+            merged = data;
+          }
+          final different = !SyncEvents.sameJson(old, merged);
           if (different || version != null) {
-            state[field] = data;
+            state[path] = merged;
             state[versionKey] = null;
             await _write(_stateKey, state);
           }
@@ -206,8 +273,10 @@ class SettingsService {
         changed = changed || updated;
       } on DioException catch (e) {
         final status = e.response?.statusCode;
-        if (status == 400 || status == 422) {
-          error = 'A profile or settings change was rejected. Edit and retry.';
+        if (status == 400 || status == 413 || status == 422) {
+          error = field == 'avatar'
+              ? 'Profile photo rejected. Choose another photo or remove it.'
+              : 'A profile or settings change was rejected. Edit and retry.';
           continue;
         }
         error = status == 401

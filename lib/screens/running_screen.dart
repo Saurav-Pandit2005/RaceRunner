@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../models/run_session.dart';
+import '../models/run_outcome.dart';
 import '../models/app_settings.dart';
 import '../utils/run_formatter.dart';
 import '../services/storage_service.dart';
@@ -268,7 +269,12 @@ class _RunningScreenState extends State<RunningScreen> {
       duration: _seconds,
     );
 
-    if (_distance > 0 && _seconds > 0) {
+    if (classifyRun(
+          distance: session.distance,
+          targetDistance: session.targetDistance,
+          duration: session.duration,
+        ) !=
+        RunOutcome.cancelled) {
       try {
         final synced = await _storageService.saveRun(session);
         if (!synced && mounted) {

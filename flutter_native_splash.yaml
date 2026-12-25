@@ -1,0 +1,13 @@
+flutter_native_splash:
+  android: true
+  ios: false
+  web: false
+  color: "#0D0F12"
+  color_dark: "#0D0F12"
+  image: "assets/branding/racerunner_icon.png"
+  image_dark: "assets/branding/racerunner_icon.png"
+  android_12:
+    color: "#0D0F12"
+    color_dark: "#0D0F12"
+    image: "assets/branding/racerunner_icon.png"
+    image_dark: "assets/branding/racerunner_icon.png"

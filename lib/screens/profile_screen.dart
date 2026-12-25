@@ -9,7 +9,11 @@ import '../models/run_session.dart';
 import '../services/settings_service.dart';
 import '../services/storage_service.dart';
 import '../services/export_service.dart';
+import '../services/avatar_service.dart';
+import '../widgets/profile_avatar.dart';
 import 'edit_profile_screen.dart';
+
+enum _AvatarAction { choose, remove }
 
 class ProfileScreen extends StatefulWidget {
   final AuthUser? user;
@@ -25,7 +29,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   UserProfile _profile = const UserProfile();
   AppSettings _settings = const AppSettings();
   List<RunSession> _runs = [];
-  bool _loading = true, _busy = false;
+  bool _loading = true, _busy = false, _exporting = false;
   String? _error;
   String _version = 'Unavailable';
   @override
@@ -69,6 +73,77 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _message(String text) {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  Future<void> _changePhoto() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final action = await showDialog<_AvatarAction>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Profile picture'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.user == null
+                    ? 'Your photo stays on this device in guest mode.'
+                    : 'Your selected photo is compressed and synced to your signed-in account.',
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose from gallery'),
+                onTap: () => Navigator.pop(ctx, _AvatarAction.choose),
+              ),
+              if (_profile.avatarBase64 != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.delete_outline,
+                    color: AppColors.error,
+                  ),
+                  title: const Text('Remove photo'),
+                  onTap: () => Navigator.pop(ctx, _AvatarAction.remove),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || action == null) return;
+      String? photo;
+      if (action == _AvatarAction.choose) {
+        photo = await AvatarService().pickFromGallery();
+        if (photo == null) return;
+      }
+      // The service captured this account before opening the picker. Its
+      // generation guard rejects a save if the account has changed.
+      if (!mounted) return;
+      await _settingsService.saveAvatar(photo);
+      if (mounted) {
+        await _load();
+        _message(
+          widget.user == null
+              ? 'Profile photo updated on this device.'
+              : 'Profile photo saved locally. Cloud sync queued.',
+        );
+      }
+    } on FormatException catch (e) {
+      _message(e.message);
+    } catch (_) {
+      _message('Unable to update profile photo. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -165,10 +240,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _export() async {
+    if (_exporting || _runs.isEmpty) return;
+    setState(() => _exporting = true);
     try {
-      await ExportService().exportRuns(_runs);
+      await ExportService().exportRuns(
+        List<RunSession>.of(_runs),
+        settings: _settings,
+        runnerName: _profile.name,
+      );
     } catch (_) {
-      _message('Unable to export history');
+      _message('Unable to generate or share the PDF report.');
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
@@ -189,7 +272,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       leading: Icon(icon, color: danger ? AppColors.error : AppColors.primary),
       title: Text(title),
       subtitle: value == null ? null : Text(value),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: tap == null ? null : const Icon(Icons.chevron_right),
       onTap: tap,
     ),
   );
@@ -250,37 +333,67 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Center(
               child: Column(
                 children: [
-                  const CircleAvatar(
-                    radius: 45,
-                    backgroundColor: AppColors.surface,
-                    child: Icon(
-                      Icons.person_outline,
-                      size: 45,
-                      color: AppColors.primary,
+                  Semantics(
+                    button: true,
+                    label: 'Change profile photo',
+                    child: InkWell(
+                      onTap: _busy ? null : _changePhoto,
+                      customBorder: const CircleBorder(),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          ProfileAvatar(profile: _profile, size: 90),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: const BoxDecoration(
+                                color: AppColors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt_outlined,
+                                color: Colors.black,
+                                size: 17,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: _busy ? null : _changePhoto,
+                    child: Text(
+                      _profile.avatarBase64 == null
+                          ? 'Add photo'
+                          : 'Change photo',
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Text(
                     _profile.name,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const Text(
-                    'Keep moving. Keep improving.',
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
+                  const SizedBox(height: 4),
                   TextButton(
-                    onPressed: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => EditProfileScreen(profile: _profile),
-                        ),
-                      );
-                      if (mounted) await _load();
-                    },
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    EditProfileScreen(profile: _profile),
+                              ),
+                            );
+                            if (mounted) await _load();
+                          },
                     child: const Text('Edit Profile'),
                   ),
                 ],
@@ -314,16 +427,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (widget.user != null)
               _tile(
                 Icons.refresh,
-                'Refresh cloud profile',
+                'Sync now',
                 _busy
                     ? null
                     : () async {
                         setState(() => _busy = true);
                         try {
                           await _settingsService.refreshCloud();
-                          _message(
-                            'Sync requested. Check the cloud status below.',
-                          );
+                          // The main screen displays sync progress and result.
                         } catch (_) {
                           _message(
                             'Cloud refresh failed. Check connection or sign in again.',
@@ -335,7 +446,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             _tile(
               Icons.person_outline,
-              widget.user == null ? 'Guest mode' : _profile.name,
+              widget.user == null ? 'Guest mode' : 'Email address',
               null,
               value: widget.user?.email ?? 'No account connected',
             ),
@@ -382,9 +493,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             _heading('Data & Privacy'),
             _tile(
-              Icons.download,
-              'Export Running History',
-              _runs.isEmpty ? null : _export,
+              Icons.picture_as_pdf_outlined,
+              _exporting ? 'Preparing PDF report…' : 'Export Running History',
+              _runs.isEmpty || _exporting ? null : _export,
+              value: 'PDF performance report',
             ),
             _tile(
               Icons.delete_outline,
@@ -400,7 +512,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 builder: (ctx) => AlertDialog(
                   title: const Text('Privacy Information'),
                   content: const Text(
-                    'RaceRunner uses location during a run to calculate distance and speed. Signed-in profile and distance preferences are cached per account and synced when the server is reachable. Guest profile and device preferences stay local. Signed-in run summaries are saved locally per account and synced to the server. Guest runs stay local. Account credentials are sent to the configured authentication server; session tokens are stored securely on the device. Exporting history shares a copy with the app you choose. Clearing history removes known runs, not unseen runs on another device, exported copies, or profile details.',
+                    'RaceRunner uses location during a run to calculate distance and speed. Signed-in profile and distance preferences are cached per account and synced when the server is reachable. Selected profile photos are resized, stripped of original image metadata and synced only to the signed-in account. Guest profile, photo and device preferences stay local. Photos can be replaced or removed from the Profile tab. Signed-in run summaries are saved locally per account and synced to the server. Guest runs stay local. Account credentials are sent to the configured authentication server; session tokens are stored securely on the device. Exporting history shares a copy with the app you choose. Clearing history removes known runs, not unseen runs on another device, exported copies, or profile details.',
                   ),
                   actions: [
                     TextButton(

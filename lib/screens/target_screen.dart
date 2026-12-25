@@ -12,7 +12,7 @@ class TargetScreen extends StatefulWidget {
 }
 
 class _TargetScreenState extends State<TargetScreen> {
-  final List<double> distances = [1, 2, 3, 5, 10];
+  static const distances = <double>[0.4, 0.8, 1, 3, 5];
   AppSettings _settings = const AppSettings();
   double selectedDistance = 5;
   bool isCustom = false, _loading = true;
@@ -29,9 +29,20 @@ class _TargetScreenState extends State<TargetScreen> {
       if (!mounted) return;
       setState(() {
         _settings = settings;
-        selectedDistance = settings.displayDistance(settings.defaultTarget);
-        isCustom = !distances.contains(selectedDistance);
-        if (isCustom) customController.text = selectedDistance.toString();
+        selectedDistance = settings.defaultTarget;
+        isCustom = true;
+        for (final preset in distances) {
+          if ((preset - selectedDistance).abs() < 0.000001) {
+            selectedDistance = preset;
+            isCustom = false;
+            break;
+          }
+        }
+        if (isCustom) {
+          customController.text = settings
+              .displayDistance(selectedDistance)
+              .toString();
+        }
       });
     } catch (_) {
       if (mounted) {
@@ -52,21 +63,32 @@ class _TargetScreenState extends State<TargetScreen> {
     super.dispose();
   }
 
-  double get targetDistance =>
-      isCustom ? double.tryParse(customController.text) ?? 0 : selectedDistance;
+  double get targetKilometers => isCustom
+      ? _settings.toKilometers(
+          double.tryParse(customController.text.trim()) ?? 0,
+        )
+      : selectedDistance;
+  double get targetDistance => _settings.displayDistance(targetKilometers);
+
+  String _presetLabel(double km) {
+    if (_settings.useMiles) {
+      return '${_settings.displayDistance(km).toStringAsFixed(2)} mi';
+    }
+    return km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(0)} km';
+  }
+
   void _startRun() {
-    final distance = targetDistance;
-    if (!distance.isFinite || distance <= 0) {
+    final distance = targetKilometers;
+    if (!distance.isFinite || distance <= 0 || distance > 1000) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid distance')),
+        const SnackBar(content: Text('Enter a positive target, up to 1000 km')),
       );
       return;
     }
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            RunningScreen(targetDistance: _settings.toKilometers(distance)),
+        builder: (_) => RunningScreen(targetDistance: distance),
       ),
     );
   }
@@ -118,7 +140,7 @@ class _TargetScreenState extends State<TargetScreen> {
                     children: [
                       ...distances.map(
                         (distance) => _selectionTile(
-                          '${distance.toStringAsFixed(0)} ${_settings.distanceUnit}',
+                          _presetLabel(distance),
                           !isCustom && selectedDistance == distance,
                           () => setState(() {
                             selectedDistance = distance;

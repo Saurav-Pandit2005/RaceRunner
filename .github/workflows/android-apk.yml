@@ -1,0 +1,89 @@
+name: RaceRunner Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ORG_GRADLE_PROJECT_unsignedCi: 'true'
+      API_BASE_URL: https://racerunner-api.onrender.com/api
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install pinned Flutter SDK
+        shell: bash
+        run: |
+          git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          actual="$(git -C "$RUNNER_TEMP/flutter" rev-parse --short=10 HEAD)"
+          test "$actual" = fd84ba6db8
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare Android build tools
+        shell: bash
+        run: |
+          flutter --version
+          flutter config --no-analytics
+          SDKMANAGER="${ANDROID_HOME:?Android SDK not configured}/cmdline-tools/latest/bin/sdkmanager"
+          # yes may receive SIGPIPE when sdkmanager finishes reading.
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Resolve and test Flutter app
+        shell: bash
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Compile unsigned release APK
+        shell: bash
+        run: |
+          flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Check and align APK for offline signing
+        shell: bash
+        run: |
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          if [ ! -f "$APK" ]; then
+            APK="build/app/outputs/apk/release/app-release-unsigned.apk"
+          fi
+          test -f "$APK"
+          if "$TOOLS/apksigner" verify "$APK" > /dev/null 2>&1; then
+            echo "Refusing signed APK; the CI artifact must be unsigned."
+            exit 1
+          fi
+          "$TOOLS/aapt" dump badging "$APK" > /tmp/racerunner-badging.txt
+          grep -F "package: name='com.sauravpandit.racerunner'" /tmp/racerunner-badging.txt
+          mkdir -p release-artifact
+          "$TOOLS/zipalign" -P 16 -f 4 "$APK" release-artifact/RaceRunner-unsigned.apk
+          "$TOOLS/zipalign" -c -P 16 4 release-artifact/RaceRunner-unsigned.apk
+          cd release-artifact
+          sha256sum RaceRunner-unsigned.apk > SHA256SUMS.txt
+
+      - name: Upload unsigned APK for local signing
+        uses: actions/upload-artifact@v7
+        with:
+          name: RaceRunner-unsigned-apk
+          path: release-artifact/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

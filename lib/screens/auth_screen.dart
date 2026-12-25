@@ -10,11 +10,15 @@ class AuthScreen extends StatefulWidget {
   final AuthService service;
   final ValueChanged<AuthUser> onAuthenticated;
   final VoidCallback onGuest;
+  final VoidCallback? onBack;
+  final bool initialRegister;
   const AuthScreen({
     super.key,
     required this.service,
     required this.onAuthenticated,
     required this.onGuest,
+    this.onBack,
+    this.initialRegister = false,
   });
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -26,7 +30,8 @@ class _AuthScreenState extends State<AuthScreen> {
       _email = TextEditingController(),
       _password = TextEditingController(),
       _confirm = TextEditingController();
-  bool _register = false, _busy = false, _hidden = true;
+  late bool _register = widget.initialRegister;
+  bool _busy = false, _hidden = true;
   String? _error;
   @override
   void dispose() {
@@ -87,122 +92,162 @@ class _AuthScreenState extends State<AuthScreen> {
     ),
   );
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(
-                    Icons.directions_run,
-                    size: 64,
-                    color: AppColors.primary,
-                  ),
-                  const Text(
-                    'RaceRunner',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 32),
-                  Text(
-                    _register ? 'Create account' : 'Welcome back',
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _register
-                        ? 'Start your running journey.'
-                        : 'Sign in to continue your journey.',
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 24),
-                  if (_register)
-                    _field(
-                      'Full name',
-                      _name,
-                      (v) =>
-                          v == null || v.trim().isEmpty || v.trim().length > 80
-                          ? 'Enter a valid name'
-                          : null,
-                    ),
-                  _field(
-                    'Email address',
-                    _email,
-                    (v) =>
-                        v == null ||
-                            !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                .hasMatch(v.trim()) ||
-                            v.trim().length > 254
-                        ? 'Enter a valid email'
-                        : null,
-                    email: true,
-                  ),
-                  _field(
-                    'Password',
-                    _password,
-                    (v) =>
-                        v == null || v.length < 8 || utf8.encode(v).length > 72
-                        ? 'Use 8 characters minimum, 72 bytes maximum'
-                        : null,
-                    secret: true,
-                  ),
-                  if (_register)
-                    _field(
-                      'Confirm password',
-                      _confirm,
-                      (v) =>
-                          v != _password.text ? 'Passwords do not match' : null,
-                      secret: true,
-                    ),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        _error!,
-                        style: const TextStyle(color: AppColors.error),
+  Widget build(BuildContext context) => PopScope(
+    canPop: widget.onBack == null && !_busy,
+    onPopInvokedWithResult: (didPop, result) {
+      if (!didPop && !_busy) widget.onBack?.call();
+    },
+    child: Scaffold(
+      appBar: widget.onBack == null
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: false,
+              leading: IconButton(
+                tooltip: 'Back to welcome',
+                onPressed: _busy ? null : widget.onBack,
+                icon: const Icon(Icons.arrow_back),
+              ),
+            ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(26),
+                        child: Image.asset(
+                          'assets/branding/racerunner_icon.png',
+                          width: 92,
+                          height: 92,
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                        ),
                       ),
                     ),
-                  ElevatedButton(
-                    onPressed: _busy ? null : _submit,
-                    child: _busy
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(_register ? 'Create Account' : 'Sign In'),
-                  ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () {
-                            setState(() {
-                              _register = !_register;
-                              _error = null;
-                              _confirm.clear();
-                            });
-                          },
-                    child: Text(
-                      _register
-                          ? 'Already have an account? Sign In'
-                          : 'New to RaceRunner? Register',
+                    const SizedBox(height: 8),
+                    const Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: 'Race'),
+                          TextSpan(
+                            text: 'Runner',
+                            style: TextStyle(color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  const Divider(),
-                  TextButton(
-                    onPressed: _busy ? null : widget.onGuest,
-                    child: const Text('Continue as Guest'),
-                  ),
-                ],
+                    const SizedBox(height: 26),
+                    Text(
+                      _register ? 'Create account' : 'Welcome back',
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _register
+                          ? 'Start your running journey.'
+                          : 'Sign in to continue your journey.',
+                      style: const TextStyle(color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: 24),
+                    if (_register)
+                      _field(
+                        'Full name',
+                        _name,
+                        (v) =>
+                            v == null ||
+                                v.trim().isEmpty ||
+                                v.trim().length > 80
+                            ? 'Enter a valid name'
+                            : null,
+                      ),
+                    _field(
+                      'Email address',
+                      _email,
+                      (v) =>
+                          v == null ||
+                              !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                  .hasMatch(v.trim()) ||
+                              v.trim().length > 254
+                          ? 'Enter a valid email'
+                          : null,
+                      email: true,
+                    ),
+                    _field(
+                      'Password',
+                      _password,
+                      (v) =>
+                          v == null ||
+                              v.length < 8 ||
+                              utf8.encode(v).length > 72
+                          ? 'Use 8 characters minimum, 72 bytes maximum'
+                          : null,
+                      secret: true,
+                    ),
+                    if (_register)
+                      _field(
+                        'Confirm password',
+                        _confirm,
+                        (v) => v != _password.text
+                            ? 'Passwords do not match'
+                            : null,
+                        secret: true,
+                      ),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(color: AppColors.error),
+                        ),
+                      ),
+                    ElevatedButton(
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(_register ? 'Create Account' : 'Sign In'),
+                    ),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () {
+                              setState(() {
+                                _register = !_register;
+                                _error = null;
+                                _confirm.clear();
+                              });
+                            },
+                      child: Text(
+                        _register
+                            ? 'Already have an account? Sign In'
+                            : 'New to RaceRunner? Register',
+                      ),
+                    ),
+                    const Divider(),
+                    TextButton(
+                      onPressed: _busy ? null : widget.onGuest,
+                      child: const Text('Continue as Guest'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

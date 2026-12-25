@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_colors.dart';
 import '../models/run_session.dart';
+import '../models/run_outcome.dart';
 import '../models/app_settings.dart';
 import '../utils/run_formatter.dart';
 
@@ -15,6 +16,18 @@ class RunHistoryCard extends StatelessWidget {
     this.onTap,
     this.settings = const AppSettings(),
   });
+  RunOutcome get _outcome => classifyRun(
+    distance: session.distance,
+    targetDistance: session.targetDistance,
+    duration: session.duration,
+  );
+
+  Color get _statusColor => switch (_outcome) {
+    RunOutcome.achieved => AppColors.primary,
+    RunOutcome.stopped => Colors.amber,
+    RunOutcome.cancelled => AppColors.textSecondary,
+  };
+
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
@@ -88,23 +101,21 @@ class RunHistoryCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                session.targetAchieved
-                    ? Icons.check_circle_outline
-                    : Icons.flag_outlined,
+                switch (_outcome) {
+                  RunOutcome.achieved => Icons.check_circle_outline,
+                  RunOutcome.stopped => Icons.stop_circle_outlined,
+                  RunOutcome.cancelled => Icons.cancel_outlined,
+                },
                 size: 16,
-                color: session.targetAchieved
-                    ? AppColors.primary
-                    : AppColors.textSecondary,
+                color: _statusColor,
               ),
               const SizedBox(width: 6),
-              Text(
-                session.targetAchieved ? 'Target achieved' : 'Run completed',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: session.targetAchieved
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
-                ),
+              Expanded(
+                child: Text(switch (_outcome) {
+                  RunOutcome.achieved => 'Target achieved',
+                  RunOutcome.stopped => 'Run stopped · Target not reached',
+                  RunOutcome.cancelled => 'Run cancelled',
+                }, style: TextStyle(fontSize: 12, color: _statusColor)),
               ),
             ],
           ),
