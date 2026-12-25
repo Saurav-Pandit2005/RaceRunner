@@ -8,7 +8,7 @@
 
 A GPS-based Android running tracker for setting distance goals, measuring performance, and keeping your progress in one place.
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v1.0.0-C6F432?style=for-the-badge&logo=android&logoColor=0D0F12)](https://github.com/Saurav-Pandit2005/RaceRunner/releases/download/v1.0.0/RaceRunner-v1.0.0.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v1.0.1-C6F432?style=for-the-badge&logo=android&logoColor=0D0F12)](https://github.com/Saurav-Pandit2005/RaceRunner/releases/download/v1.0.1/RaceRunner-v1.0.1.apk)
 
 [![Releases](https://img.shields.io/badge/Releases-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005/RaceRunner/releases)
 [![Report an issue](https://img.shields.io/badge/Report%20an%20issue-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005/RaceRunner/issues)
@@ -97,9 +97,9 @@ flowchart TD
 
 ### Download the Android app
 
-[![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-v1.0.0-C6F432?style=for-the-badge&logo=android&logoColor=C6F432&labelColor=20262D)](https://github.com/Saurav-Pandit2005/RaceRunner/releases/download/v1.0.0/RaceRunner-v1.0.0.apk)
+[![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-v1.0.1-C6F432?style=for-the-badge&logo=android&logoColor=C6F432&labelColor=20262D)](https://github.com/Saurav-Pandit2005/RaceRunner/releases/download/v1.0.1/RaceRunner-v1.0.1.apk)
 
-1. Download `RaceRunner-v1.0.0.apk` using the button above.
+1. Download `RaceRunner-v1.0.1.apk` using the button above.
 2. Open the APK on your Android device. If Android asks, allow installation from the trusted app used to open the file.
 3. Launch RaceRunner and create an account, sign in, or continue as a guest.
 4. Allow precise location when starting a run, and test GPS outdoors.
@@ -210,7 +210,7 @@ flutter analyze
 flutter test
 ```
 
-For the v1.0.0 build, static analysis reported no issues and all 13 Flutter tests passed. The tests include run outcome handling, profile avatar data, welcome UI, and PDF report generation.
+For the v1.0.1 build, static analysis reported no issues and all 23 Flutter tests passed. The tests include run outcome handling, profile avatar data, welcome UI, and PDF report generation.
 
 The Android GitHub Actions workflow runs these checks, compiles an unsigned release APK, validates its package identifier, aligns it, and exports an APK artifact with a SHA-256 checksum. Release signing and verification are performed locally so the private signing key stays outside GitHub. The signed v1.0.0 APK was installed and launched on a physical Android 12 device.
 
