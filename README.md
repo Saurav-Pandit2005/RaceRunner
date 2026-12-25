@@ -10,7 +10,9 @@ A GPS-based Android running tracker for setting distance goals, measuring perfor
 
 [![Download APK](https://img.shields.io/badge/Download%20APK-v1.0.0-C6F432?style=for-the-badge&logo=android&logoColor=0D0F12)](https://github.com/Saurav-Pandit2005/RaceRunner/releases/download/v1.0.0/RaceRunner-v1.0.0.apk)
 
-[Releases](https://github.com/Saurav-Pandit2005/RaceRunner/releases) · [Report an issue](https://github.com/Saurav-Pandit2005/RaceRunner/issues) · [API health](https://racerunner-api.onrender.com/api/health)
+[![Releases](https://img.shields.io/badge/Releases-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005/RaceRunner/releases)
+[![Report an issue](https://img.shields.io/badge/Report%20an%20issue-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005/RaceRunner/issues)
+[![API health](https://img.shields.io/badge/API%20health-20262D?style=for-the-badge&logo=render&logoColor=C6F432)](https://racerunner-api.onrender.com/api/health)
 
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white)
@@ -95,7 +97,9 @@ flowchart TD
 
 ### Download the Android app
 
-1. Download [RaceRunner-v1.0.0.apk](https://github.com/Saurav-Pandit2005/RaceRunner/releases/download/v1.0.0/RaceRunner-v1.0.0.apk) from the official repository release.
+[![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-v1.0.0-C6F432?style=for-the-badge&logo=android&logoColor=C6F432&labelColor=20262D)](https://github.com/Saurav-Pandit2005/RaceRunner/releases/download/v1.0.0/RaceRunner-v1.0.0.apk)
+
+1. Download `RaceRunner-v1.0.0.apk` using the button above.
 2. Open the APK on your Android device. If Android asks, allow installation from the trusted app used to open the file.
 3. Launch RaceRunner and create an account, sign in, or continue as a guest.
 4. Allow precise location when starting a run, and test GPS outdoors.
@@ -224,7 +228,9 @@ RaceRunner is designed to track running performance, not to provide medical guid
 
 ## Developer
 
-**Saurav Pandit** · [GitHub](https://github.com/Saurav-Pandit2005)
+**Saurav Pandit**
+
+[![GitHub Profile](https://img.shields.io/badge/GitHub%20Profile-20262D?style=for-the-badge&logo=github&logoColor=C6F432)](https://github.com/Saurav-Pandit2005)
 
 ---
 
@@ -232,6 +238,6 @@ RaceRunner is designed to track running performance, not to provide medical guid
 
 **Set your distance. Track your pace. See how far you’ve come.**
 
-[Download RaceRunner](https://github.com/Saurav-Pandit2005/RaceRunner/releases/latest)
+[![Download RaceRunner](https://img.shields.io/badge/Download%20RaceRunner-C6F432?style=for-the-badge&logo=android&logoColor=0D0F12)](https://github.com/Saurav-Pandit2005/RaceRunner/releases/latest)
 
 </div>
